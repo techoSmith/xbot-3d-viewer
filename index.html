@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Xbot in 3D — an interactive WebGL viewer for a rigged Mixamo character, built with plain HTML, CSS and three.js. Rotate, zoom and switch between seven animations.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316102a'/%3E%3Cpath d='M16 6l9 5v10l-9 5-9-5V11z' fill='none' stroke='%23c9f24d' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta property="og:title" content="Xbot in 3D — Yuktha C M">
+<meta property="og:description" content="An interactive 3D viewer: rotate, zoom and switch animations on a rigged character. Plain HTML, CSS and three.js.">
+<meta property="og:type" content="website">
+<title>Xbot in 3D — Yuktha C M</title>
+<style>
+  :root{
+    --bg:#16102a;
+    --bg-2:#1e1638;
+    --lime:#c9f24d;
+    --pink:#ff8fc4;
+    --violet:#c8b4ff;
+    --ink:#f4f0ff;
+    --muted:#a99ccb;
+    --line:#3a2f60;
+    --radius:16px;
+    --pad:clamp(16px,4vw,32px);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:ui-sans-serif,system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.55;
+    overflow-x:hidden;
+    min-height:100vh;
+  }
+  a{color:var(--lime)}
+  .wrap{width:min(1100px,100%);margin-inline:auto;padding:var(--pad)}
+  header.top{
+    display:flex;flex-wrap:wrap;gap:12px 20px;align-items:baseline;
+    justify-content:space-between;
+    border-bottom:1px solid var(--line);
+  }
+  .brand{font-weight:800;letter-spacing:.02em;font-size:clamp(19px,4.4vw,26px);margin:0}
+  .brand span{color:var(--lime)}
+  .back{font-size:14px;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:7px 14px;color:var(--violet)}
+  .back:hover,.back:focus-visible{border-color:var(--lime);color:var(--lime)}
+  .lede{color:var(--muted);max-width:60ch;margin:14px 0 0;font-size:clamp(14px,3.4vw,16px)}
+
+  .stage{
+    position:relative;
+    margin-top:20px;
+    background:radial-gradient(120% 90% at 50% 15%,#2b2050 0%,var(--bg-2) 55%,#150f28 100%);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    overflow:hidden;
+    min-height:320px;
+    height:clamp(340px,62vh,620px);
+  }
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  .status{
+    position:absolute;inset:0;display:grid;place-content:center;gap:10px;
+    text-align:center;padding:24px;color:var(--muted);font-size:14px;
+    background:inherit;
+  }
+  .status[hidden]{display:none}
+  .bar{width:min(240px,70vw);height:6px;border-radius:999px;background:#31275a;overflow:hidden;margin-inline:auto}
+  .bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--lime),var(--pink));transition:width .2s ease}
+  .spinner{width:26px;height:26px;margin-inline:auto;border-radius:50%;border:3px solid #3a2f60;border-top-color:var(--lime);animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .panel{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;
+    margin-top:16px;
+  }
+  .panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);margin:0 6px 0 0;font-weight:700}
+  button.chip{
+    font:inherit;font-size:14px;font-weight:650;
+    color:var(--ink);background:#241b44;
+    border:1px solid var(--line);border-radius:999px;
+    padding:9px 16px;cursor:pointer;
+    min-height:44px;
+  }
+  button.chip:hover{border-color:var(--violet)}
+  button.chip:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+  button.chip[aria-pressed="true"]{background:var(--lime);color:#16102a;border-color:var(--lime)}
+  .toggles{display:flex;flex-wrap:wrap;gap:18px;margin-top:6px;align-items:center}
+  .toggles label{display:inline-flex;gap:9px;align-items:center;font-size:14px;color:var(--violet);cursor:pointer;min-height:44px}
+  .toggles input{width:20px;height:20px;accent-color:var(--lime);cursor:pointer}
+
+  .meta{
+    display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:22px;
+    padding-top:18px;border-top:1px solid var(--line);
+    color:var(--muted);font-size:13px;
+  }
+  .meta strong{color:var(--pink);font-weight:700}
+  footer{padding:26px 0 40px;color:var(--muted);font-size:13px}
+  footer p{margin:6px 0;max-width:70ch}
+  .tag{
+    display:inline-block;background:#241b44;border:1px solid var(--line);
+    color:var(--violet);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;
+    letter-spacing:.06em;text-transform:uppercase;
+  }
+  noscript .status{position:static;background:transparent}
+  @media (max-width:420px){
+    .panel h2{width:100%}
+    button.chip{flex:1 1 auto}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;scroll-behavior:auto !important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1 class="brand">Xbot <span>in 3D</span></h1>
+    <a class="back" href="https://yuktha-308.netlify.app/">← Back to the portfolio</a>
+  </header>
+
+  <p class="lede">
+    A rigged character you can spin, zoom and animate right in the browser. Pick a motion below —
+    the model loads once, then everything runs locally on your device.
+  </p>
+
+  <div class="stage" id="stage">
+    <div class="status" id="status">
+      <div class="spinner" aria-hidden="true"></div>
+      <div id="status-text">Loading the 3D model…</div>
+      <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel" role="group" aria-label="Animations">
+    <h2>Motion</h2>
+    <!-- animation buttons are added here by the script -->
+  </div>
+
+  <div class="toggles">
+    <label><input type="checkbox" id="spin"> Auto-rotate the view</label>
+    <label><input type="checkbox" id="grid" checked> Show the floor</label>
+    <button class="chip" type="button" id="reset">Reset view</button>
+  </div>
+
+  <div class="meta">
+    <span><strong id="clip-name">—</strong> clip playing</span>
+    <span><strong id="tri-count">—</strong> triangles</span>
+    <span>Drag to rotate · pinch or scroll to zoom · two fingers to pan</span>
+  </div>
+
+  <footer>
+    <p><span class="tag">Self-initiated and AI-assisted</span></p>
+    <p>
+      Built as a portfolio piece with plain HTML, CSS and JavaScript — no framework and no build step.
+      The character is the <strong>X Bot</strong> rig exported from Mixamo (Adobe), rendered with
+      three.js loaded from a CDN. If your browser blocks WebGL or the CDN, the message below explains why
+      nothing appears.
+    </p>
+    <p>Questions about how it works: <a href="mailto:cm.yuktha13@gmail.com">cm.yuktha13@gmail.com</a></p>
+  </footer>
+</div>
+
+<noscript>
+  <div class="wrap">
+    <div class="status">
+      <div>This viewer needs JavaScript and WebGL, and both are switched off right now.</div>
+      <div>Turn JavaScript on and reload to see the model — or email
+        <a href="mailto:cm.yuktha13@gmail.com">cm.yuktha13@gmail.com</a> and I will send a video walkthrough.</div>
+    </div>
+  </div>
+</noscript>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const stage = document.getElementById('stage');
+const status = document.getElementById('status');
+const statusText = document.getElementById('status-text');
+const bar = document.getElementById('bar');
+const panel = document.getElementById('panel');
+const clipName = document.getElementById('clip-name');
+const triCount = document.getElementById('tri-count');
+const spinToggle = document.getElementById('spin');
+const gridToggle = document.getElementById('grid');
+const resetBtn = document.getElementById('reset');
+
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function fail(message) {
+  status.hidden = false;
+  status.innerHTML = '';
+  const line = document.createElement('div');
+  line.textContent = message;
+  status.appendChild(line);
+}
+
+if (!window.WebGLRenderingContext) {
+  fail('This browser has no WebGL, so the 3D view cannot run here. A video walkthrough is available on request.');
+} else {
+  boot();
+}
+
+async function boot() {
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+  } catch (err) {
+    fail('WebGL could not start in this browser, so the 3D view cannot run here.');
+    return;
+  }
+
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stage.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#1a1333');
+  scene.fog = new THREE.Fog('#1a1333', 9, 22);
+
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+  camera.position.set(0, 1.35, 4.2);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = !reduceMotion;
+  controls.dampingFactor = 0.08;
+  controls.target.set(0, 1.0, 0);
+  controls.minDistance = 1.6;
+  controls.maxDistance = 9;
+  controls.maxPolarAngle = Math.PI * 0.52;
+  controls.autoRotateSpeed = 1.1;
+
+  scene.add(new THREE.HemisphereLight('#d9c9ff', '#2a1f4d', 1.05));
+  const key = new THREE.DirectionalLight('#fff4e2', 2.1);
+  key.position.set(3.5, 6, 4);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.camera.near = 1;
+  key.shadow.camera.far = 20;
+  scene.add(key);
+  const rim = new THREE.DirectionalLight('#8affd6', 0.9);
+  rim.position.set(-4, 3, -4);
+  scene.add(rim);
+
+  const floorGroup = new THREE.Group();
+  const disc = new THREE.Mesh(
+    new THREE.CircleGeometry(4.2, 64),
+    new THREE.MeshStandardMaterial({ color: '#241b44', roughness: 0.95, metalness: 0 })
+  );
+  disc.rotation.x = -Math.PI / 2;
+  disc.receiveShadow = true;
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(4.2, 4.32, 64),
+    new THREE.MeshBasicMaterial({ color: '#c9f24d', side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.002;
+  floorGroup.add(disc, ring);
+  scene.add(floorGroup);
+  gridToggle.addEventListener('change', () => { floorGroup.visible = gridToggle.checked; });
+
+  function resize() {
+    const w = stage.clientWidth || 1;
+    const h = stage.clientHeight || 1;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+  else window.addEventListener('resize', resize);
+
+  const loader = new GLTFLoader();
+  let gltf;
+  try {
+    gltf = await loader.loadAsync('Xbot.glb', (evt) => {
+      if (evt.total) {
+        const pct = Math.round((evt.loaded / evt.total) * 100);
+        bar.style.width = pct + '%';
+        statusText.textContent = 'Loading the 3D model… ' + pct + '%';
+      }
+    });
+  } catch (err) {
+    fail('The model file could not be downloaded. Check the connection and reload.');
+    return;
+  }
+
+  status.hidden = true;
+
+  const model = gltf.scene;
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const targetHeight = 1.75;
+  const scale = targetHeight / (size.y || 1);
+  model.scale.setScalar(scale);
+  box.setFromObject(model);
+  const centre = box.getCenter(new THREE.Vector3());
+  model.position.x -= centre.x;
+  model.position.z -= centre.z;
+  model.position.y -= box.min.y;
+  model.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      if (obj.material) obj.material.side = THREE.FrontSide;
+    }
+  });
+  scene.add(model);
+
+  let triangles = 0;
+  model.traverse((obj) => {
+    if (obj.isMesh && obj.geometry) {
+      const g = obj.geometry;
+      triangles += (g.index ? g.index.count : (g.attributes.position ? g.attributes.position.count : 0)) / 3;
+    }
+  });
+  triCount.textContent = Math.round(triangles).toLocaleString();
+
+  const mixer = new THREE.AnimationMixer(model);
+  const clips = gltf.animations || [];
+  const preferredOrder = ['idle', 'walk', 'run', 'agree', 'headShake', 'sad_pose', 'sneak_pose'];
+  const ordered = [];
+  preferredOrder.forEach((name) => {
+    const clip = clips.find((c) => c.name === name);
+    if (clip) ordered.push(clip);
+  });
+  clips.forEach((c) => { if (!ordered.includes(c)) ordered.push(c); });
+
+  if (!ordered.length) {
+    fail('The model loaded but contains no animations.');
+    return;
+  }
+
+  let current = null;
+  function play(clip, fade = 0.28) {
+    const next = mixer.clipAction(clip);
+    next.reset();
+    next.enabled = true;
+    next.setLoop(THREE.LoopRepeat, Infinity);
+    next.clampWhenFinished = false;
+    if (current && current !== next) {
+      next.crossFadeFrom(current, fade, true);
+      current.fadeOut(fade);
+    }
+    next.play();
+    current = next;
+    clipName.textContent = prettyName(clip.name);
+    [...panel.querySelectorAll('button.chip')].forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.clip === clip.name));
+    });
+  }
+
+  function prettyName(name) {
+    return name.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  }
+
+  ordered.forEach((clip, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chip';
+    btn.dataset.clip = clip.name;
+    btn.textContent = prettyName(clip.name);
+    btn.setAttribute('aria-pressed', 'false');
+    btn.addEventListener('click', () => {
+      motionOn = true;
+      play(clip);
+    });
+    panel.appendChild(btn);
+    if (i === 0) btn.dataset.first = '1';
+  });
+
+  spinToggle.checked = !reduceMotion;
+  controls.autoRotate = spinToggle.checked;
+  spinToggle.addEventListener('change', () => { controls.autoRotate = spinToggle.checked; });
+
+  resetBtn.addEventListener('click', () => {
+    camera.position.set(0, 1.35, 4.2);
+    controls.target.set(0, 1.0, 0);
+    controls.update();
+  });
+
+  let motionOn = !reduceMotion;
+  if (motionOn) {
+    play(ordered.find((c) => c.name === 'idle') || ordered[0]);
+  } else {
+    clipName.textContent = 'paused (reduced motion)';
+  }
+
+  const clock = new THREE.Clock();
+  renderer.setAnimationLoop(() => {
+    const dt = clock.getDelta();
+    if (motionOn) mixer.update(dt);
+    controls.update();
+    renderer.render(scene, camera);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clock.stop(); else clock.start();
+  });
+}
+</script>
+</body>
+</html>
